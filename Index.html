@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DARKZ | OMNI-IDE V4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@300;600;800&display=swap');
+        
+        :root {
+            --primary: #ff0000;
+            --bg-ultra: #020202;
+            --panel: #080808;
+            --border: #151515;
+            --accent-glow: rgba(255, 0, 0, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-ultra);
+            color: #ffffff;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+        }
+
+        /* --- SCROLLING ARCHITECTURE --- */
+        .scroller-v {
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: none; /* Firefox */
+            padding-bottom: 400px; /* Massive buffer for dropdowns */
+        }
+
+        .scroller-v::-webkit-scrollbar {
+            display: none; /* Chrome/Safari */
+        }
+
+        /* --- MODERN NEON DESIGN --- */
+        .glass {
+            background: rgba(10, 10, 10, 0.8);
+            backdrop-filter: blur(40px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .glass:hover {
+            border-color: #333;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        .red-glow-btn {
+            background: var(--primary);
+            box-shadow: 0 0 20px var(--accent-glow);
+            transition: 0.3s;
+        }
+
+        .red-glow-btn:hover {
+            box-shadow: 0 0 40px var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .sidebar-item {
+            cursor: pointer;
+            transition: 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-item.active {
+            background: linear-gradient(90deg, rgba(255,0,0,0.1) 0%, transparent 100%);
+            border-left: 3px solid var(--primary);
+            color: #fff;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .page-node {
+            display: none;
+            animation: slideIn 0.5s ease forwards;
+        }
+
+        .page-node.active {
+            display: block;
+        }
+
+        /* --- PREVIEW MODAL --- */
+        .preview-window {
+            width: 350px;
+            height: 250px;
+            background: #000;
+            border: 1px solid var(--primary);
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(255,0,0,0.1);
+        }
+
+        .preview-header {
+            background: #111;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        /* --- INPUTS --- */
+        input, textarea, select {
+            background: #0c0c0c !important;
+            border: 1px solid #1a1a1a !important;
+            color: #fff !important;
+            padding: 12px 16px !important;
+            border-radius: 10px !important;
+            outline: none !important;
+            font-size: 13px !important;
+        }
+
+        input:focus {
+            border-color: var(--primary) !important;
+        }
+
+        /* --- AI CHAT --- */
+        .ai-bubble {
+            padding: 15px;
+            border-radius: 18px;
+            margin-bottom: 12px;
+            max-width: 85%;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .ai-bot { background: #151515; border-left: 4px solid var(--primary); }
+        .ai-user { background: var(--primary); margin-left: auto; font-weight: 600; }
+
+    </style>
+</head>
+<body>
+
+    <aside class="w-80 border-r border-zinc-900 flex flex-col p-8 bg-black z-50">
+        <div class="flex items-center gap-4 mb-16">
+            <div class="relative">
+                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxkseuIWQXRFUUYh0dkM5rlEkmgWNGL9D4rRM31WTB_g&s=10" class="w-14 h-14 rounded-2xl border border-red-600 shadow-[0_0_15px_rgba(255,0,0,0.5)]">
+                <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 border-2 border-black rounded-full"></div>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black italic tracking-tighter" id="side-title">DARKZ<span class="text-red-600">HUB</span></h1>
+                <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Quantum Engine V4</p>
+            </div>
+        </div>
+
+        <nav class="space-y-4 flex-1">
+            <div onclick="switchTab('dashboard')" id="nav-dashboard" class="sidebar-item active flex items-center gap-4 p-4 rounded-xl text-zinc-400 hover:text-white">
+                <i class="fas fa-columns w-5"></i> <span class="font-bold text-sm uppercase tracking-wider">Dashboard</span>
+            </div>
+            <div onclick="switchTab('builder')" id="nav-builder" class="sidebar-item flex items-center gap-4 p-4 rounded-xl text-zinc-400 hover:text-white">
+                <i class="fas fa-drafting-compass w-5"></i> <span class="font-bold text-sm uppercase tracking-wider">UI Designer</span>
+            </div>
+            <div onclick="switchTab('editor')" id="nav-editor" class="sidebar-item flex items-center gap-4 p-4 rounded-xl text-zinc-400 hover:text-white">
+                <i class="fas fa-terminal w-5"></i> <span class="font-bold text-sm uppercase tracking-wider">IDE Editor</span>
+            </div>
+            <div onclick="switchTab('ai')" id="nav-ai" class="sidebar-item flex items-center gap-4 p-4 rounded-xl text-zinc-400 hover:text-white">
+                <i class="fas fa-brain w-5"></i> <span class="font-bold text-sm uppercase tracking-wider">AI Architect</span>
+            </div>
+        </nav>
+
+        <div class="mt-auto glass p-6 border-red-600/20">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-[10px] font-bold text-zinc-500 uppercase">System Load</span>
+                <span class="text-[10px] text-red-600 font-bold">OPTIMAL</span>
+            </div>
+            <div class="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-red-600 h-full w-2/3 shadow-[0_0_10px_#f00]"></div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col relative overflow-hidden">
+        
+        <header class="h-24 flex items-center justify-between px-12 bg-black/40 backdrop-blur-2xl border-b border-zinc-900">
+            <div class="flex items-center gap-8">
+                <div>
+                    <p class="text-[10px] font-bold text-zinc-600 uppercase tracking-widest mb-1">Active Sector</p>
+                    <h2 class="text-sm font-black text-white uppercase tracking-tighter" id="sector-indicator">SYSTEM / DASHBOARD</h2>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <div class="flex flex-col items-end mr-4">
+                    <span class="text-[10px] font-bold text-zinc-500 uppercase">Real-Time Preview</span>
+                    <span class="text-xs font-black text-red-600" id="preview-title-text">Darkz Hub</span>
+                </div>
+                <button onclick="compileAndExport()" class="red-glow-btn px-10 py-3 rounded-full text-[11px] font-black uppercase tracking-[0.2em] text-white">Compile Project</button>
+            </div>
+        </header>
+
+        <div id="tab-dashboard" class="page-node active scroller-v p-12">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
+                <div class="glass p-10 relative overflow-hidden group">
+                    <div class="absolute -right-4 -top-4 text-8xl text-zinc-900/20 font-black italic group-hover:text-red-600/10 transition">01</div>
+                    <p class="text-xs font-bold text-zinc-500 uppercase mb-4 tracking-widest">WindUI Engine</p>
+                    <h3 class="text-4xl font-black italic">VERSION <span class="text-red-600">2.0</span></h3>
+                </div>
+                <div class="glass p-10 relative overflow-hidden group">
+                    <div class="absolute -right-4 -top-4 text-8xl text-zinc-900/20 font-black italic group-hover:text-red-600/10 transition">02</div>
+                    <p class="text-xs font-bold text-zinc-500 uppercase mb-4 tracking-widest">Active Scripts</p>
+                    <h3 class="text-4xl font-black italic" id="dash-script-count">0</h3>
+                </div>
+                <div class="glass p-10 relative overflow-hidden group border-red-600/30">
+                    <div class="absolute -right-4 -top-4 text-8xl text-zinc-900/20 font-black italic group-hover:text-red-600/10 transition">03</div>
+                    <p class="text-xs font-bold text-zinc-500 uppercase mb-4 tracking-widest">AI Credits</p>
+                    <h3 class="text-4xl font-black italic text-red-600">INFINITE</h3>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-end mb-8">
+                <h3 class="text-2xl font-black italic">PROJECT REPOSITORY</h3>
+                <span class="text-xs text-zinc-500 font-bold uppercase tracking-widest">Last Synced: Just Now</span>
+            </div>
+
+            <div id="project-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                </div>
+        </div>
+
+        <div id="tab-builder" class="page-node scroller-v p-12">
+            <div class="grid grid-cols-12 gap-12">
+                
+                <div class="col-span-4 space-y-8">
+                    <div class="glass p-8 space-y-6">
+                        <h4 class="text-xs font-black text-red-600 uppercase tracking-widest border-b border-zinc-800 pb-4">Global Parameters</h4>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-[10px] font-bold text-zinc-500 uppercase block mb-2">Interface Title</label>
+                                <input type="text" id="cfg-ui-name" oninput="syncEverything()" value="Darkz Hub" class="w-full">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-zinc-500 uppercase block mb-2">Developer Name</label>
+                                <input type="text" id="cfg-ui-author" value="Sigma" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass p-8">
+                        <h4 class="text-xs font-black text-zinc-400 uppercase tracking-widest mb-6">Component Library</h4>
+                        <div class="grid grid-cols-1 gap-3">
+                            <button onclick="addElement('Tab')" class="p-4 bg-zinc-900/50 rounded-xl border border-zinc-800 hover:border-red-600 flex justify-between items-center transition group">
+                                <span class="text-xs font-bold uppercase tracking-wider group-hover:text-red-600 transition">Navigation Tab</span>
+                                <i class="fas fa-plus-circle text-zinc-700 group-hover:text-red-600"></i>
+                            </button>
+                            <button onclick="addElement('Tag')" class="p-4 bg-zinc-900/50 rounded-xl border border-zinc-800 hover:border-red-600 flex justify-between items-center transition group">
+                                <span class="text-xs font-bold uppercase tracking-wider group-hover:text-red-600 transition">Telemetry Tags</span>
+                                <i class="fas fa-chart-line text-zinc-700 group-hover:text-red-600"></i>
+                            </button>
+                            <button onclick="addElement('Button')" class="p-4 bg-zinc-900/50 rounded-xl border border-zinc-800 hover:border-red-600 flex justify-between items-center transition group">
+                                <span class="text-xs font-bold uppercase tracking-wider group-hover:text-red-600 transition">Action Button</span>
+                                <i class="fas fa-power-off text-zinc-700 group-hover:text-red-600"></i>
+                            </button>
+                            <button onclick="addElement('Slider')" class="p-4 bg-zinc-900/50 rounded-xl border border-zinc-800 hover:border-red-600 flex justify-between items-center transition group">
+                                <span class="text-xs font-bold uppercase tracking-wider group-hover:text-red-600 transition">Range Slider</span>
+                                <i class="fas fa-sliders-h text-zinc-700 group-hover:text-red-600"></i>
+                            </button>
+                            <button onclick="addElement('Dropdown')" class="p-4 bg-zinc-900/50 rounded-xl border border-zinc-800 hover:border-red-600 flex justify-between items-center transition group">
+                                <span class="text-xs font-bold uppercase tracking-wider group-hover:text-red-600 transition">Selection List</span>
+                                <i class="fas fa-list-ul text-zinc-700 group-hover:text-red-600"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="glass p-4 flex flex-col items-center">
+                        <p class="text-[9px] font-black text-zinc-500 uppercase mb-3">Live Hologram</p>
+                        <div class="preview-window">
+                            <div class="preview-header">
+                                <span id="prev-win-name">Darkz Hub</span>
+                                <div class="flex gap-1"><div class="w-2 h-2 rounded-full bg-zinc-800"></div><div class="w-2 h-2 rounded-full bg-zinc-800"></div></div>
+                            </div>
+                            <div class="p-4 flex gap-2 overflow-x-auto border-b border-zinc-900" id="prev-tabs">
+                                </div>
+                            <div class="p-4 space-y-2" id="prev-content">
+                                <div class="w-full h-3 bg-zinc-900 rounded"></div>
+                                <div class="w-2/3 h-3 bg-zinc-900 rounded"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="builder-canvas" class="col-span-8 space-y-6">
+                    </div>
+
+            </div>
+        </div>
+
+        <div id="tab-editor" class="page-node h-full p-12 flex flex-col">
+            <div class="flex-1 glass flex flex-col overflow-hidden border-zinc-800 shadow-2xl">
+                <div class="h-14 bg-zinc-950 border-b border-zinc-900 flex items-center justify-between px-8">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-file-code text-red-600"></i>
+                        <span class="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Quantum_Core_Script.lua</span>
+                    </div>
+                    <div class="flex gap-4">
+                        <button onclick="copyToClipboard('editor-code')" class="text-[10px] font-black text-white hover:text-red-600 transition uppercase">Copy Code</button>
+                        <div class="w-px h-4 bg-zinc-800"></div>
+                        <button onclick="clearEditor()" class="text-[10px] font-black text-zinc-600 hover:text-white transition uppercase">Clear</button>
+                    </div>
+                </div>
+                <textarea id="editor-code" class="flex-1 p-12 font-mono text-sm bg-black text-red-500 outline-none resize-none scroller-v" spellcheck="false" placeholder="-- Your code will appear here or generate it via AI Architect..."></textarea>
+            </div>
+        </div>
+
+        <div id="tab-ai" class="page-node h-full p-12 flex flex-col">
+            <div class="max-w-5xl mx-auto w-full flex-1 flex flex-col glass overflow-hidden border-zinc-800">
+                <div id="ai-messages" class="flex-1 p-10 scroller-v flex flex-col">
+                    <div class="ai-bubble ai-bot">
+                        <p class="font-bold text-red-600 mb-1">Architect v4.0</p>
+                        <p>Quantum systems online. I am prepared to generate high-optimization scripts for your WindUI project. State your requirements (e.g., <b>"Advanced Aimbot with FOV"</b> or <b>"Server Side Destruction"</b>).</p>
+                    </div>
+                </div>
+                
+                <div class="p-8 border-t border-zinc-900 bg-zinc-950/50 flex gap-6">
+                    <input type="text" id="ai-input" placeholder="Enter command to generate logic..." class="flex-1 bg-black p-5 text-sm rounded-2xl border border-zinc-800">
+                    <button onclick="processAICommand()" class="red-glow-btn px-12 py-5 rounded-2xl font-black text-xs tracking-widest uppercase text-white transition">Execute</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="export-modal" class="fixed inset-0 bg-black/95 z-[200] hidden flex flex-col items-center justify-center p-20 animate-slideUp">
+            <div class="w-full max-w-6xl h-full flex flex-col glass border-red-600/40 p-12">
+                <div class="flex justify-between items-center mb-10">
+                    <div>
+                        <h2 class="text-5xl font-black italic tracking-tighter">PROJECT<span class="text-red-600">SOURCE</span></h2>
+                        <p class="text-[10px] text-zinc-500 font-bold uppercase tracking-[0.4em] mt-2">Compilation successful / Ready for deployment</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <button onclick="copyToClipboard('final-raw-code')" class="bg-white text-black px-10 py-4 rounded-full font-black text-xs uppercase tracking-widest hover:bg-red-600 hover:text-white transition">Copy Source</button>
+                        <button onclick="initiateSave()" class="bg-zinc-900 text-white px-10 py-4 rounded-full font-black text-xs uppercase tracking-widest hover:bg-zinc-800 transition">Save to Cloud</button>
+                        <button onclick="closeExport()" class="text-red-600 font-bold ml-10 text-xs uppercase tracking-widest border-b border-red-600">Close Terminal</button>
+                    </div>
+                </div>
+                <textarea id="final-raw-code" readonly class="flex-1 bg-black p-10 font-mono text-xs text-zinc-400 border border-zinc-900 rounded-3xl outline-none resize-none scroller-v"></textarea>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        let uiElements = [];
+        let projectHistory = JSON.parse(localStorage.getItem('darkz_v4_data') || '[]');
+        let tabCount = 0;
+
+        // --- CORE NAVIGATION ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.page-node').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(b => b.classList.remove('active', 'text-white'));
+            
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.getElementById(`nav-${tabId}`).classList.add('active');
+            document.getElementById('sector-indicator').innerText = `SYSTEM / ${tabId.toUpperCase()}`;
+            
+            if(tabId === 'dashboard') renderDashboard();
+        }
+
+        function syncEverything() {
+            const name = document.getElementById('cfg-ui-name').value;
+            document.getElementById('side-title').innerHTML = `${name.toUpperCase().split(' ')[0]}<span class="text-red-600">${name.split(' ')[1] || 'HUB'}</span>`;
+            document.getElementById('preview-title-text').innerText = name;
+            document.getElementById('prev-win-name').innerText = name;
+        }
+
+        // --- BUILDER ENGINE ---
+        function addElement(type) {
+            const id = Date.now();
+            let varName = `Var_${type}_${uiElements.length}`;
+            if(type === 'Tab') { tabCount++; varName = `Tab_${tabCount}`; }
+
+            const newEl = {
+                id, type, varName,
+                title: `New ${type}`,
+                desc: `Modern ${type} for advanced control.`,
+                code: "-- Execute logic here\nprint('Component Activated')",
+                min: 0, max: 100, def: 50,
+                options: '{"Choice 1", "Choice 2", "Choice 3"}'
+            };
+
+            uiElements.push(newEl);
+            renderCanvas();
+        }
+
+        function renderCanvas() {
+            const canvas = document.getElementById('builder-canvas');
+            const prevTabs = document.getElementById('prev-tabs');
+            canvas.innerHTML = '';
+            prevTabs.innerHTML = '';
+
+            uiElements.forEach((el, index) => {
+                const isMeta = ['Tab', 'Tag'].includes(el.type);
+                
+                // Add to preview
+                if(el.type === 'Tab') {
+                    const dot = document.createElement('div');
+                    dot.className = "w-2 h-2 rounded-full bg-red-600 flex-shrink-0";
+                    prevTabs.appendChild(dot);
+                }
+
+                const card = document.createElement('div');
+                card.className = "glass p-10 flex flex-col gap-6 relative animate-slideIn";
+                card.style.animationDelay = `${index * 0.05}s`;
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-center border-b border-zinc-900 pb-6">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-lg bg-red-600/10 flex items-center justify-center border border-red-600/20 text-red-600">
+                                <i class="fas ${getIcon(el.type)}"></i>
+                            </div>
+                            <span class="text-[10px] font-black tracking-[0.3em] uppercase text-zinc-500">${el.type} MODULE</span>
+                        </div>
+                        <button onclick="removeElement(${el.id})" class="text-zinc-800 hover:text-red-600 transition"><i class="fas fa-trash"></i></button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-10">
+                        <div class="space-y-6">
+                            <div>
+                                <label class="text-[9px] font-black text-zinc-600 uppercase tracking-widest mb-2 block">Variable Identifier</label>
+                                <input type="text" onchange="updateElementData(${el.id}, 'varName', this.value)" value="${el.varName}" class="w-full font-mono text-[11px] text-zinc-400">
+                            </div>
+                            <div>
+                                <label class="text-[9px] font-black text-zinc-600 uppercase tracking-widest mb-2 block">Display Title</label>
+                                <input type="text" onchange="updateElementData(${el.id}, 'title', this.value)" value="${el.title}" class="w-full font-black text-sm">
+                            </div>
+                            <div>
+                                <label class="text-[9px] font-black text-zinc-600 uppercase tracking-widest mb-2 block">Description</label>
+                                <input type="text" onchange="updateElementData(${el.id}, 'desc', this.value)" value="${el.desc}" class="w-full text-xs text-zinc-500">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col">
+                            ${!isMeta ? `
+                                <label class="text-[9px] font-black text-zinc-600 uppercase tracking-widest mb-2 block">Callback Logic</label>
+                                <textarea onchange="updateElementData(${el.id}, 'code', this.value)" class="flex-1 p-6 font-mono text-xs text-red-500/80" placeholder="-- Function runs when triggered">${el.code}</textarea>
+                            ` : `
+                                <div class="flex-1 border-2 border-dashed border-zinc-900 rounded-3xl flex flex-col items-center justify-center p-8 text-center">
+                                    <i class="fas fa-shield-alt text-zinc-800 text-3xl mb-4"></i>
+                                    <p class="text-[10px] font-bold text-zinc-700 uppercase tracking-widest">Core System Element</p>
+                                    <p class="text-[9px] text-zinc-800 mt-2 italic">Logic is handled by the WindUI internal kernel.</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+
+                    ${el.type === 'Slider' ? `
+                        <div class="grid grid-cols-3 gap-6 pt-6 border-t border-zinc-900">
+                            <div><label class="text-[9px] font-bold text-zinc-600 uppercase">Min</label><input type="number" onchange="updateElementData(${el.id},'min',this.value)" value="${el.min}" class="w-full"></div>
+                            <div><label class="text-[9px] font-bold text-zinc-600 uppercase">Default</label><input type="number" onchange="updateElementData(${el.id},'def',this.value)" value="${el.def}" class="w-full"></div>
+                            <div><label class="text-[9px] font-bold text-zinc-600 uppercase">Max</label><input type="number" onchange="updateElementData(${el.id},'max',this.value)" value="${el.max}" class="w-full"></div>
+                        </div>
+                    ` : ''}
+
+                    ${el.type === 'Dropdown' ? `
+                        <div class="pt-6 border-t border-zinc-900">
+                            <label class="text-[9px] font-bold text-zinc-600 uppercase mb-2 block">Options Table (Lua Format)</label>
+                            <input type="text" onchange="updateElementData(${el.id},'options',this.value)" value='${el.options}' class="w-full font-mono text-xs">
+                        </div>
+                    ` : ''}
+                `;
+                canvas.appendChild(card);
+            });
+        }
+
+        function getIcon(type) {
+            const icons = { 'Tab': 'fa-folder', 'Tag': 'fa-chart-pie', 'Button': 'fa-mouse-pointer', 'Slider': 'fa-adjust', 'Dropdown': 'fa-caret-square-down' };
+            return icons[type] || 'fa-cube';
+        }
+
+        function updateElementData(id, key, val) {
+            const el = uiElements.find(e => e.id === id);
+            if(el) el[key] = val;
+        }
+
+        function removeElement(id) {
+            uiElements = uiElements.filter(e => e.id !== id);
+            renderCanvas();
+        }
+
+        // --- AI ARCHITECT ENGINE ---
+        async function processAICommand() {
+            const input = document.getElementById('ai-input').value.toLowerCase();
+            const container = document.getElementById('ai-messages');
+            if(!input) return;
+
+            // User message
+            container.innerHTML += `<div class="ai-bubble ai-user">${input}</div>`;
+            document.getElementById('ai-input').value = '';
+
+            // AI Processing
+            const botMsg = document.createElement('div');
+            botMsg.className = "ai-bubble ai-bot";
+            botMsg.innerHTML = `<p class="font-bold text-red-600 mb-1">Architect v4.0</p><p class="italic text-zinc-500">Compiling logic paths...</p>`;
+            container.appendChild(botMsg);
+            container.scrollTop = container.scrollHeight;
+
+            await new Promise(r => setTimeout(r, 1200));
+
+            let response = "I have analyzed your request. The generated logic has been injected into your **IDE Editor**. You can refine it there.";
+            let generatedCode = `-- DARKZ AI GENERATED SOURCE\n-- Target: ${input.toUpperCase()}\n\n`;
+
+            if(input.includes('aimbot')) {
+                generatedCode += `local Players = game:GetService("Players")\nlocal RunService = game:GetService("RunService")\nlocal LocalPlayer = Players.LocalPlayer\nlocal Camera = workspace.CurrentCamera\n\nlocal FOV_CIRCLE = Drawing.new("Circle")\nFOV_CIRCLE.Visible = true\nFOV_CIRCLE.Radius = 150\nFOV_CIRCLE.Color = Color3.fromRGB(255, 0, 0)\nFOV_CIRCLE.Thickness = 1\n\nRunService.RenderStepped:Connect(function()\n    FOV_CIRCLE.Position = game:GetService("UserInputService"):GetMouseLocation()\nend)\n\n-- [Advanced Math Logic for Targeting Below]...`;
+            } else if(input.includes('fly')) {
+                generatedCode += `local plr = game.Players.LocalPlayer\nlocal mouse = plr:GetMouse()\nlocal c; local h; local bv; local bg;\n\nlocal flying = false\nlocal speed = 50\n\nfunction startFly()\n    local p = plr.Character\n    bv = Instance.new("BodyVelocity", p.PrimaryPart)\n    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)\n    bv.Velocity = Vector3.new(0,0,0)\n    -- Flying core loop logic...\nend`;
+            } else if(input.includes('esp')) {
+                generatedCode += `local function CreateESP(target)\n    local box = Drawing.new("Square")\n    box.Visible = true\n    box.Thickness = 1\n    box.Color = Color3.fromRGB(255, 0, 0)\n    \n    game:GetService("RunService").RenderStepped:Connect(function()\n        if target.Character and target.Character:FindFirstChild("HumanoidRootPart") then\n            local pos, vis = workspace.CurrentCamera:WorldToViewportPoint(target.Character.HumanoidRootPart.Position)\n            if vis then\n                box.Position = Vector2.new(pos.X - 25, pos.Y - 25)\n                box.Size = Vector2.new(50, 50)\n            end\n        end\n    end)\nend`;
+            } else {
+                generatedCode += `-- Standard High-Performance Script Template\nprint("Executing logic for: ${input}")\n\nfor i = 1, 10 do\n    task.wait()\n    warn("Compiling Sector " .. i)\nend`;
+                response = "I have created a high-performance template for that request. See the Editor.";
+            }
+
+            botMsg.innerHTML = `<p class="font-bold text-red-600 mb-1">Architect v4.0</p><p>${response}</p>`;
+            document.getElementById('editor-code').value = generatedCode;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- COMPILATION ENGINE ---
+        function compileAndExport() {
+            const title = document.getElementById('cfg-ui-name').value;
+            const author = document.getElementById('cfg-ui-author').value;
+            
+            let lua = `--// Darkz Hub | WindUI Compiler V4\n--// Authorized to: ${author}\n\n`;
+            lua += `local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()\n\n`;
+            lua += `local Window = WindUI:CreateWindow({\n    Title = "${title}",\n    Icon = "lucide-door-open",\n    Author = "${author}"\n})\n\n`;
+
+            // FPS/PING Logic (The Real One)
+            if(uiElements.some(e => e.type === 'Tag')) {
+                lua += `--[[ TELEMETRY SYSTEM ]]\n`;
+                lua += `local FPSTag = Window:Tag({\n    Title = "FPS: 0",\n    Color = Color3.fromRGB(0, 255, 120)\n})\n\n`;
+                lua += `local PingTag = Window:Tag({\n    Title = "Ping: 0ms",\n    Color = Color3.fromRGB(0, 180, 255)\n})\n\n`;
+                lua += `game:GetService("RunService").RenderStepped:Connect(function()\n    FPSTag:SetTitle("FPS: " .. math.floor(1/game:GetService("RunService").RenderStepped:Wait()))\nend)\n\n`;
+                lua += `task.spawn(function()\n    while task.wait(1.5) do\n        local ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())\n        PingTag:SetTitle("Ping: " .. ping .. "ms")\n        if ping < 60 then PingTag:SetColor(Color3.fromRGB(0, 255, 0))\n        elseif ping < 150 then PingTag:SetColor(Color3.fromRGB(255, 255, 0))\n        else PingTag:SetColor(Color3.fromRGB(255, 0, 0)) end\n    end\nend)\n\n`;
+            }
+
+            let lastTab = null;
+            uiElements.forEach(el => {
+                if(el.type === 'Tab') {
+                    lua += `local ${el.varName} = Window:Tab({\n    Title = "${el.title}",\n    Icon = "lucide-home"\n})\n\n`;
+                    lastTab = el.varName;
+                } else if(el.type !== 'Tag' && lastTab) {
+                    let extraFields = '';
+                    if(el.type === 'Slider') extraFields = `Value = ${el.def}, Min = ${el.min}, Max = ${el.max}, `;
+                    if(el.type === 'Dropdown') extraFields = `Options = ${el.options}, `;
+
+                    lua += `local ${el.varName} = ${lastTab}:${el.type}({\n    Title = "${el.title}",\n    Desc = "${el.desc}",\n    ${extraFields}Callback = function(v)\n        ${el.code}\n    end\n})\n\n`;
+                }
+            });
+
+            document.getElementById('final-raw-code').value = lua;
+            document.getElementById('export-modal').classList.remove('hidden');
+        }
+
+        // --- DASHBOARD & PERSISTENCE ---
+        function initiateSave() {
+            const name = document.getElementById('cfg-ui-name').value;
+            const code = document.getElementById('final-raw-code').value;
+            
+            projectHistory.push({
+                name,
+                code,
+                date: new Date().toLocaleDateString(),
+                elements: uiElements.length
+            });
+            
+            localStorage.setItem('darkz_v4_data', JSON.stringify(projectHistory));
+            alert("Project Vaulted Successfully.");
+            closeExport();
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            const grid = document.getElementById('project-grid');
+            document.getElementById('dash-script-count').innerText = projectHistory.length;
+            grid.innerHTML = '';
+
+            projectHistory.forEach((proj, idx) => {
+                const card = document.createElement('div');
+                card.className = "glass p-8 hover:border-red-600 transition flex justify-between items-center cursor-pointer";
+                card.onclick = () => {
+                    document.getElementById('editor-code').value = proj.code;
+                    switchTab('editor');
+                };
+                card.innerHTML = `
+                    <div class="flex items-center gap-6">
+                        <div class="w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-red-600">
+                            <i class="fas fa-file-code"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-black italic text-lg uppercase">${proj.name}</h4>
+                            <p class="text-[10px] text-zinc-500 font-bold uppercase">${proj.date} | ${proj.elements} Modules</p>
+                        </div>
+                    </div>
+                    <i class="fas fa-chevron-right text-zinc-800"></i>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- UTILS ---
+        function copyToClipboard(id) {
+            const text = document.getElementById(id).value;
+            navigator.clipboard.writeText(text);
+            alert("Terminal Data Copied.");
+        }
+
+        function closeExport() { document.getElementById('export-modal').classList.add('hidden'); }
+        function clearEditor() { if(confirm("Purge IDE Editor?")) document.getElementById('editor-code').value = ''; }
+
+        // Initialize
+        syncEverything();
+        renderDashboard();
+
+    </script>
+</body>
+          </html>
